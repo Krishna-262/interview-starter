@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interview Starter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+  <main class="mx-auto max-w-2xl px-4 py-12">
+    <header class="mb-8 flex items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-white">Interview Starter</h1>
+        <p class="mt-1 text-sm text-slate-400">Express v5 + Static HTML + In-Memory Store</p>
+      </div>
+      <span
+        id="health-badge"
+        class="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-300"
+      >
+        <span id="health-dot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+        <span id="health-text">Checking...</span>
+      </span>
+    </header>
+
+    <section class="mb-6 rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+      <h2 class="mb-3 text-sm font-medium uppercase tracking-wider text-slate-400">Send Test Event</h2>
+      <form id="event-form" class="flex flex-col gap-3 sm:flex-row">
+        <input
+          id="message-input"
+          type="text"
+          placeholder="Enter a test message..."
+          required
+          class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        />
+        <button
+          type="submit"
+          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 active:bg-indigo-700"
+        >
+          POST /api/events
+        </button>
+      </form>
+      <p id="form-error" class="mt-2 hidden text-xs text-rose-400"></p>
+    </section>
+
+    <section class="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-sm font-medium uppercase tracking-wider text-slate-400">Live JSON Output (GET /api/events)</h2>
+        <button
+          id="refresh-btn"
+          type="button"
+          class="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+        >
+          Refresh
+        </button>
+      </div>
+      <pre
+        id="json-output"
+        class="max-h-96 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-300"
+      >Loading...</pre>
+    </section>
+  </main>
+
+  <script>
+    const healthBadge = document.getElementById('health-badge');
+    const healthDot = document.getElementById('health-dot');
+    const healthText = document.getElementById('health-text');
+    const eventForm = document.getElementById('event-form');
+    const messageInput = document.getElementById('message-input');
+    const formError = document.getElementById('form-error');
+    const jsonOutput = document.getElementById('json-output');
+    const refreshBtn = document.getElementById('refresh-btn');
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/health');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        healthBadge.className = 'inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300';
+        healthDot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+        healthText.textContent = `Healthy (${data.nodeVersion})`;
+      } catch (err) {
+        healthBadge.className = 'inline-flex items-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-medium text-rose-300';
+        healthDot.className = 'h-2 w-2 rounded-full bg-rose-400';
+        healthText.textContent = 'Unreachable';
+      }
+    }
+
+    async function loadEvents() {
+      try {
+        const res = await fetch('/api/events');
+        const data = await res.json();
+        jsonOutput.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        jsonOutput.textContent = JSON.stringify({ error: err.message }, null, 2);
+      }
+    }
+
+    eventForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      formError.classList.add('hidden');
+      const message = messageInput.value.trim();
+      if (!message) return;
+
+      try {
+        const res = await fetch('/api/events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        messageInput.value = '';
+        await loadEvents();
+      } catch (err) {
+        formError.textContent = err.message;
+        formError.classList.remove('hidden');
+      }
+    });
+
+    refreshBtn.addEventListener('click', loadEvents);
+
+    checkHealth();
+    loadEvents();
+  </script>
+</body>
+</html>
